@@ -1,0 +1,20 @@
+# vrc-jp-scribe — Japanese voice → Japanese text (文字起こし) configuration
+
+# VRChat OSC endpoint (default VRChat listener).
+osc_addr = "127.0.0.1:9000"
+
+# Local Japanese ASR service (auto-launched; or start it first:
+# cd service; .venv\Scripts\python server.py)
+asr_url = "http://127.0.0.1:8765"
+
+# Inference device for the ASR model: "cpu" (portable, no setup) or "cuda"
+# (RTX 3070 — needs CUDA torch in the venv + CUDA on PATH).
+device = "cuda"
+
+# ASR backend the service loads:
+#   "reazonspeech"   — FastConformer RNN-T transducer. Robust, never hallucinates
+#                      on short clips, but picks homophone kanji less reliably.
+#   "kotoba-whisper" — Whisper large-v3 distilled on ReazonSpeech. Chooses kanji
+#                      from context much better; phantom-phrase hallucinations are
+#                      filtered server-side. First run downloads ~1.5GB.
+model = "kotoba-whisper"

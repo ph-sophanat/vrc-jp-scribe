@@ -1,0 +1,21 @@
+# Japanese ASR service deps. Requires Python 3.12 (NeMo pins numpy 1.26, which
+# has no Python 3.14 wheel). Install CPU torch first from the pytorch CPU index:
+#   pip install --index-url https://download.pytorch.org/whl/cpu torch
+#   pip install -r requirements.txt
+#
+# ReazonSpeech (reazon-research/reazonspeech-nemo-v2) is loaded straight through
+# NeMo's from_pretrained — we don't need the reazonspeech wrapper package (its
+# only extra is long-audio VAD chunking, which our Silero VAD already does).
+nemo-toolkit[asr]
+soundfile
+librosa
+
+# The "kotoba-whisper" backend (kotoba-tech/kotoba-whisper-v2.0) runs through the
+# transformers ASR pipeline. transformers is already pulled in by nemo-toolkit,
+# but pin it explicitly so the kotoba backend works even if that changes.
+transformers
+
+# kotoba-whisper v2.0 emits no punctuation; punctuators restores 。、 (the same
+# pcs_47lang model kotoba-whisper-v2.2 uses internally) — without v2.2's pyannote
+# speaker-diarization deps / gated weights, which we don't need (single speaker).
+punctuators==0.0.5

@@ -1,0 +1,12 @@
+# Rust build output
+/target
+
+# Python ASR service virtualenv & caches
+service/.venv/
+__pycache__/
+*.pyc
+
+# Runtime logs and captured audio
+transcript_log.txt
+*.log
+clips/
