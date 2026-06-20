@@ -9,6 +9,29 @@ the Thai sibling project uses Typhoon instead of Whisper.
 This is the transcribe-only fork of `vrc-translate-typhoon`: no translation
 layer, just clean Japanese text into the chatbox.
 
+## Quick start
+
+Needs **Rust 1.85+**, **Python 3.12**, and VRChat open with **OSC enabled**.
+
+```sh
+git clone https://github.com/ph-sophanat/vrc-jp-scribe
+cd vrc-jp-scribe
+
+# One-time: create the ASR service venv (downloads the model on first run)
+cd service
+py -3.12 -m venv .venv
+.venv\Scripts\python -m pip install --index-url https://download.pytorch.org/whl/cpu torch
+.venv\Scripts\python -m pip install -r requirements.txt
+cd ..
+
+# Run — auto-launches the ASR service and opens the status window
+cargo run --release
+```
+
+Then speak Japanese — it appears in the VRChat chatbox. For CUDA/GPU, set
+`device = "cuda"` in `config.toml` and install the CUDA build of torch instead.
+Full details below.
+
 ## Architecture
 
 ```
