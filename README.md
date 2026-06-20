@@ -1,10 +1,15 @@
 # vrc-jp-scribe — 日本語 文字起こし
 
-Live **Japanese voice → Japanese text → VRChat chatbox**, using
-**ReazonSpeech** (`reazon-research/reazonspeech-nemo-v2`, a Japanese-specialized
-FastConformer RNN-T transducer). Transducers don't hallucinate/loop on short
-clips the way Whisper does, so short sentences stay accurate — the same reason
-the Thai sibling project uses Typhoon instead of Whisper.
+Live **Japanese voice → Japanese text → VRChat chatbox**. Speech recognition runs
+in a local Python service with **two selectable backends**, chosen via `model` in
+`config.toml`:
+
+- **`kotoba-whisper`** — best at picking homophone kanji from context; heavier, prefers a GPU.
+- **`reazonspeech`** — a lighter FastConformer transducer that never hallucinates/loops on short clips, but picks kanji less reliably.
+
+The shipped `config.toml` uses `kotoba-whisper`; `reazonspeech` is the built-in
+fallback when `model` is unset. See [Requirements](#requirements) for model sizes
+and the full trade-offs.
 
 This is the transcribe-only fork of `vrc-translate-typhoon`: no translation
 layer, just clean Japanese text into the chatbox.
@@ -35,8 +40,8 @@ Full details below.
 ## Architecture
 
 ```
-cpal mic → resample 16k → Silero VAD ─(utterance WAV, HTTP)→ ReazonSpeech service (Python)
-                                                                  │ Japanese text
+cpal mic → resample 16k → Silero VAD ─(utterance WAV, HTTP)→ ASR service (Python)
+                                                                  │ Japanese text   (kotoba-whisper | reazonspeech)
                                           VRChat OSC chatbox ←────┘
 ```
 
@@ -55,10 +60,10 @@ The Rust app has **no whisper-rs** — STT is the local Python service it POSTs 
 | **GPU** *(optional)* | NVIDIA GPU + CUDA build of torch in the venv for real-time latency (`device = "cuda"`). CPU works but is slower (~5.7 s vs ~1.3 s for a multi-sentence clip on an RTX 3070 with kotoba-whisper). |
 | **Network** | Internet for the one-time model download only — capture, ASR, and OSC then run fully local/offline. |
 
-**ASR backend** is selectable via `model` in `config.toml`:
+**ASR backend** is selectable via `model` in `config.toml` — two equally supported options:
 
-- **`reazonspeech`** — `reazon-research/reazonspeech-nemo-v2`, a FastConformer RNN-T transducer. Robust and never hallucinates on short clips, but picks homophone kanji less reliably.
-- **`kotoba-whisper`** — `kotoba-tech/kotoba-whisper-v2.0` (Whisper large-v3 distilled on ReazonSpeech). Chooses kanji from context far better; phantom-phrase hallucinations are filtered server-side. Slower on CPU — prefer `device = "cuda"`.
+- **`kotoba-whisper`** — `kotoba-tech/kotoba-whisper-v2.0` (Whisper large-v3 distilled on ReazonSpeech). Chooses homophone kanji from context far better; phantom-phrase hallucinations are filtered server-side. Heavier (~1.5 GB) and slower on CPU — prefer `device = "cuda"`. **This is what the shipped `config.toml` uses.**
+- **`reazonspeech`** — `reazon-research/reazonspeech-nemo-v2`, a FastConformer RNN-T transducer (~2.5 GB). Robust and never hallucinates on short clips, but picks homophone kanji less reliably. The built-in default when `model` is unset.
 
 ## Run (one step)
 
@@ -78,9 +83,10 @@ so there's no second terminal. A small status window opens:
 - **System-tray icon** — right-click for Show/Hide · Toggle mute · Quit.
   Closing the window (✕) hides it to the tray; use **Quit** to actually exit.
 
-On a cold start the window shows *“loading ReazonSpeech model…”* (first run
-downloads ~2.5GB), then *“listening — speak Japanese.”* If a service is already
-running on port 8765 it's reused instead of starting a second copy.
+On a cold start the window shows *“loading the ASR model…”* (naming the active
+backend; first run downloads ~1.5–2.5 GB depending on backend), then
+*“listening — speak Japanese.”* If a service is already running on port 8765 it's
+reused instead of starting a second copy.
 
 **Headless** (console-only, no window/tray): `cargo run --release -- --headless`
 
@@ -90,7 +96,7 @@ running on port 8765 it's reused instead of starting a second copy.
 osc_addr = "127.0.0.1:9000"          # VRChat OSC listener
 asr_url  = "http://127.0.0.1:8765"   # local ASR service
 device   = "cpu"                      # "cpu" or "cuda" (NVIDIA + CUDA torch)
-model    = "reazonspeech"             # "reazonspeech" or "kotoba-whisper"
+model    = "kotoba-whisper"           # "kotoba-whisper" or "reazonspeech"
 ```
 
 ## Setup notes
@@ -99,6 +105,7 @@ model    = "reazonspeech"             # "reazonspeech" or "kotoba-whisper"
   Venv lives at `service/.venv`. Recreate with:
   `py -3.12 -m venv .venv; .venv\Scripts\pip install --index-url https://download.pytorch.org/whl/cpu torch; .venv\Scripts\pip install -r requirements.txt`
 - GPU: set `device = "cuda"` in `config.toml` once CUDA torch is installed in the
-  venv (ReazonSpeech is 619M, so CPU latency is higher than Typhoon's — measure
-  and switch to CUDA if it feels laggy in VRChat).
+  venv. `kotoba-whisper` (Whisper large-v3) is much heavier than `reazonspeech`
+  and noticeably laggy on CPU — use CUDA for it. `reazonspeech` (619M) is usable
+  on CPU; measure and switch if it feels laggy in VRChat.
 - Quick service check (no mic): `cargo run --release --example post`
